@@ -758,8 +758,9 @@ Gian & Alissen 🤍`;
 }
 
 /* Abre WhatsApp con el mensaje ya escrito; solo falta elegir el chat.
-   Se llama antes de cualquier await para que el navegador no bloquee la ventana. */
-function whatsAppUrl(msg) { return 'https://wa.me/?text=' + encodeURIComponent(msg); }
+   Se llama antes de cualquier await para que el navegador no bloquee la ventana.
+   Se usa api.whatsapp.com y no wa.me: la redirección de wa.me cambia los emojis por �. */
+function whatsAppUrl(msg) { return 'https://api.whatsapp.com/send?text=' + encodeURIComponent(msg); }
 function openWhatsApp(msg) { window.open(whatsAppUrl(msg), '_blank', 'noopener'); }
 
 /* ─── ENVIAR INVITACIÓN OFICIAL ─── */
