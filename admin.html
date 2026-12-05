@@ -279,6 +279,31 @@ tbody td {
   letter-spacing: 1px;
 }
 
+/* ── MODAL ENVIAR INVITACIÓN ── */
+#inv-modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,.75);
+  display: none; align-items: center; justify-content: center;
+  padding: 20px; z-index: 900;
+}
+#inv-modal.open { display: flex; }
+.inv-box {
+  background: var(--surface); border: 1px solid var(--green);
+  border-radius: 8px; padding: 28px; width: 100%; max-width: 500px;
+}
+.inv-box h3 {
+  font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 300;
+  font-size: 25px; color: var(--gold); margin-bottom: 4px;
+}
+.inv-box .inv-sub { font-size: 13.5px; color: var(--green-pale); letter-spacing: 1px; margin-bottom: 18px; }
+.inv-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--surface2); font-size: 14.5px; }
+.inv-row .k { color: var(--green-pale); }
+.inv-row .v { text-align: right; }
+.inv-names { font-size: 13.5px; color: var(--green-pale); margin-top: 6px; }
+.inv-warn { margin-top: 14px; padding: 10px 12px; border-radius: 4px; font-size: 13.5px; border: 1px solid var(--gold); color: var(--gold); }
+.inv-warn.red { border-color: #e07070; color: #e07070; }
+.inv-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; font-size: 14.5px; }
+.inv-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
+
 /* ── TOAST ── */
 #toast {
   position: fixed;
@@ -424,6 +449,28 @@ tbody td {
       </table>
     </div>
   </main>
+</div>
+
+<div id="inv-modal" onclick="if(event.target===this)closeInvModal()">
+  <div class="inv-box" role="dialog" aria-modal="true" aria-labelledby="inv-title">
+    <h3 id="inv-title">Enviar invitación</h3>
+    <div class="inv-sub" id="inv-name"></div>
+    <div class="inv-row"><span class="k">Espacios asignados hoy</span><span class="v" id="inv-current"></span></div>
+    <div class="inv-row"><span class="k">Save the date</span><span class="v" id="inv-std"></span></div>
+    <div class="inv-names" id="inv-names"></div>
+    <div class="inv-warn" id="inv-warn" style="display:none;"></div>
+    <div class="inv-pick">
+      <label for="inv-max">Espacios para la invitación</label>
+      <select class="edit-select" id="inv-max">
+        <option value="0">0</option><option value="1">1</option>
+        <option value="2">2</option><option value="3">3</option>
+      </select>
+    </div>
+    <div class="inv-actions">
+      <button class="action-btn" onclick="closeInvModal()">Cancelar</button>
+      <button class="action-btn green" id="inv-send" onclick="confirmSendInvitation()">Guardar y enviar por WhatsApp</button>
+    </div>
+  </div>
 </div>
 
 <div id="toast"></div>
@@ -728,20 +775,73 @@ Con cariño,
 Gian & Alissen 🤍`;
 }
 
-async function sendInvitation(id) {
-  const g      = allGuests.find(x => x.id === id);
-  const nombre = g ? g.nombre : 'Invitado';
-  const msg    = invitationMessage(nombre, id);
+/* Antes de enviar, se revisan los espacios con lo que respondió en el save the date. */
+let invModalId = null;
+
+function plural(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
+
+function sendInvitation(id) {
+  const g = allGuests.find(x => x.id === id);
+  if (!g) return;
+  invModalId = id;
+  const current = g.maxAcompanantes || 0;
+  const comps   = g.acompanantes || [];
+  const warn    = document.getElementById('inv-warn');
+  let suggested, std, names = '';
+  warn.className = 'inv-warn';
+  warn.style.display = 'none';
+
+  if (!g.confirmado) {
+    suggested = current;
+    std = 'Sin respuesta';
+    warn.textContent = 'Sin respuesta al save the date: se sugieren los espacios asignados hoy.';
+    warn.style.display = 'block';
+  } else if (!g.asistira) {
+    suggested = 0;
+    std = 'No asistirá';
+    warn.textContent = 'Respondió en el save the date que no asistirá. Revisa si igual quieres enviarle la invitación.';
+    warn.classList.add('red');
+    warn.style.display = 'block';
+  } else {
+    suggested = Math.min(comps.length, 3);
+    std = 'Asistirá · ' + plural(comps.length, 'acompañante', 'acompañantes');
+    if (comps.length) names = 'Acompañantes: ' + comps.join(', ');
+  }
+
+  document.getElementById('inv-name').textContent    = g.nombre;
+  document.getElementById('inv-current').textContent = plural(current, 'acompañante', 'acompañantes');
+  document.getElementById('inv-std').textContent     = std;
+  document.getElementById('inv-names').textContent   = names;
+  document.getElementById('inv-max').value           = String(suggested);
+  document.getElementById('inv-send').disabled       = false;
+  document.getElementById('inv-modal').classList.add('open');
+}
+
+function closeInvModal() {
+  document.getElementById('inv-modal').classList.remove('open');
+  invModalId = null;
+}
+
+async function confirmSendInvitation() {
+  const id = invModalId;
+  const g  = allGuests.find(x => x.id === id);
+  if (!g) return closeInvModal();
+  const maxAcompanantes = parseInt(document.getElementById('inv-max').value, 10);
+  const msg = invitationMessage(g.nombre, id);
+  document.getElementById('inv-send').disabled = true;
+  // WhatsApp se abre dentro del mismo clic para que el navegador no lo bloquee.
   openWhatsApp(msg);
+  closeInvModal();
   try { await navigator.clipboard.writeText(msg); } catch(e) {}
   try {
     await db.collection('guests').doc(id).update({
+      maxAcompanantes,
       invitacionEnviada:   true,
       invitacionEnviadaEn: firebase.firestore.FieldValue.serverTimestamp()
     });
-    toast('WhatsApp abierto · invitación marcada como enviada ✓');
+    toast('WhatsApp abierto · ' + plural(maxAcompanantes, 'espacio', 'espacios') + ' · invitación marcada como enviada ✓');
   } catch(e) {
-    toast('Error al marcar la invitación como enviada');
+    toast('Error al guardar: revisa los espacios de ' + g.nombre);
   }
 }
 
@@ -929,6 +1029,8 @@ function exportCSV() {
   URL.revokeObjectURL(url);
   toast('CSV descargado ✓');
 }
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && invModalId) closeInvModal(); });
 
 /* ─── TOAST ─── */
 let toastTimer;
