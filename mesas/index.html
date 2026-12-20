@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Buscar mi mesa · Gian &amp; Alissen</title>
+<meta name="claude:search" content="Buscador de mesas para los invitados de una boda: escriben su nombre, lo eligen y la cámara vuela en 3D por la nave de una iglesia colonial en ruinas hasta su mesa, marca su silla y muestra con quiénes se sientan. Empieza con el monograma de la boda y un botón para buscar. Tonos papel, piedra, barro cocido y verde botella.">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,340;0,500;1,400&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --putty:#e9e4d6; --paper:#f2eee2; --ink:#201f1c; --green:#1f4a37; --olive:#615c4f; --rule:#cfc9ba; --gold:#c8a96e;
+  --night:#161311;
+  --ease-out:cubic-bezier(0.23,1,0.32,1);
+  --ease-in-out:cubic-bezier(0.77,0,0.175,1);
+  --ease-drawer:cubic-bezier(0.32,0.72,0,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%}
+body{background:var(--night);color:var(--ink);font:16px/1.5 'Archivo',system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+
+/* ── Escena 3D ── */
+#stage{position:fixed;inset:0;overflow:hidden}
+#stage canvas{display:block;width:100%;height:100%}
+/* Respaldo sin 3D: la planta cenital con las mesas encima */
+#flat{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0;display:none;background:url(assets/planta.webp) 0 0/1080px 1920px no-repeat;transition:transform 1.2s var(--ease-in-out)}
+body.no3d #flat{display:block}
+#flat .ft{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;background:radial-gradient(circle,#efe8da 0 38px,#d9d1c0 39px 40px,transparent 41px);transition:opacity .5s var(--ease-out)}
+#flat .ft b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:italic 400 26px 'Fraunces',Georgia,serif;color:var(--green)}
+#flat.focus .ft:not(.on){opacity:.4}
+#flat .ft.on{box-shadow:0 0 0 5px var(--gold)}
+/* Números de silla sobre la escena */
+#labels{position:fixed;inset:0;pointer-events:none}
+#labels span{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:rgba(242,238,226,.92);border:1px solid var(--rule);font:600 11px/20px 'Archivo',sans-serif;text-align:center;color:var(--olive);opacity:0;transition:opacity .4s var(--ease-out)}
+#labels span.me{width:36px;height:36px;margin:-18px 0 0 -18px;background:var(--green);border:2.5px solid var(--putty);color:#f2eee2;font-size:15px;line-height:31px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#labels span.me::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--gold);opacity:0}
+#labels.show span{opacity:1}
+#labels.show span.me::after{animation:pulse 1.8s var(--ease-out) .3s 3}
+@keyframes pulse{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(2.2)}}
+
+/* velo claro sobre la escena en la portada y el buscador */
+#veil{position:fixed;inset:0;background:linear-gradient(180deg,rgba(233,228,214,.96) 0%,rgba(233,228,214,.9) 50%,rgba(233,228,214,.6) 100%);transition:opacity .6s var(--ease-out);pointer-events:none}
+body[data-view=search] #veil{background:linear-gradient(180deg,rgba(233,228,214,.98) 0%,rgba(233,228,214,.95) 60%,rgba(233,228,214,.75) 100%)}
+body[data-view=table] #veil{opacity:0;transition-duration:.9s}
+
+/* ── Portada ── */
+.panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:max(28px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));transition:opacity .25s var(--ease-out),transform .25s var(--ease-out)}
+body:not([data-view=intro]) #intro,body:not([data-view=search]) #search{opacity:0;transform:translateY(-8px);pointer-events:none;visibility:hidden;transition:opacity .2s var(--ease-out),transform .2s var(--ease-out),visibility 0s .2s}
+#intro{justify-content:center;gap:28px;text-align:center}
+#intro img{width:min(72vw,320px);height:auto}
+#intro p{font:italic 400 18px/1.4 'Fraunces',Georgia,serif;color:var(--olive);max-width:300px}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 34px;background:var(--green);color:#f2eee2;font-size:12px;letter-spacing:3px;text-transform:uppercase;border-radius:2px;transition:transform .16s var(--ease-out),background-color .2s ease}
+.cta:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){.cta:hover{background:#173a2b}}
+#intro .cta,#intro img,#intro p{animation:rise .9s var(--ease-out) both}
+#intro p{animation-delay:.12s}
+#intro .cta{animation-delay:.22s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+#load{position:fixed;left:0;right:0;bottom:max(34px,calc(env(safe-area-inset-bottom) + 26px));text-align:center;font-size:12px;letter-spacing:1px;color:var(--olive);transition:opacity .4s ease}
+#load.done{opacity:0}
+
+/* ── Buscador ── */
+#search{justify-content:flex-start;padding-top:max(22px,env(safe-area-inset-top))}
+#search.in-anim .s-head,#search.in-anim .field{animation:rise .5s var(--ease-out) both}
+#search.in-anim .field{animation-delay:.07s}
+.s-head{display:flex;align-items:center;gap:12px;width:100%;max-width:480px}
+.s-head img{width:52px;height:auto}
+.s-head h1{font:italic 400 26px/1.1 'Fraunces',Georgia,serif;color:var(--green)}
+.back{margin-left:auto;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--olive);min-height:44px;padding:0 4px}
+.field{width:100%;max-width:480px;margin-top:22px;position:relative}
+.field input{width:100%;height:56px;border:1px solid var(--rule);background:var(--paper);border-radius:2px;padding:0 48px 0 18px;font:400 18px 'Fraunces',Georgia,serif;color:var(--ink);outline:none;-webkit-appearance:none;transition:border-color .2s ease}
+.field input:focus{border-color:var(--green)}
+.field input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.field input::placeholder{color:#958e7e;font-style:italic}
+.clear{position:absolute;right:4px;top:6px;width:44px;height:44px;color:var(--olive);font-size:22px;line-height:1;opacity:0;pointer-events:none;transition:opacity .15s ease}
+.field.has .clear{opacity:1;pointer-events:auto}
+.hint{width:100%;max-width:480px;margin-top:10px;font-size:13.5px;color:var(--olive)}
+#results{list-style:none;width:100%;max-width:480px;margin-top:8px;overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch;padding-bottom:20px}
+#results li button{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 4px;border-bottom:1px solid var(--rule);text-align:left}
+#results li button:active{background:rgba(31,74,55,.06)}
+.r-name{font:400 19px/1.25 'Fraunces',Georgia,serif}
+.r-name mark{background:none;color:var(--green);font-weight:500}
+.r-sub{display:block;font-size:13.5px;color:var(--olive);margin-top:2px}
+.r-mesa{margin-left:auto;flex:none;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--green);border:1px solid var(--green);border-radius:20px;padding:5px 11px}
+.empty{padding:22px 4px;color:var(--olive);font:italic 400 17px/1.45 'Fraunces',Georgia,serif}
+
+/* ── Tarjeta con la mesa ── */
+#sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;background:var(--paper);border-radius:18px 18px 0 0;box-shadow:0 -18px 50px -20px rgba(0,0,0,.55);padding:22px 22px max(18px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s var(--ease-out);max-height:52vh;display:flex;flex-direction:column}
+body[data-view=table] #sheet.open{transform:none;transition:transform .55s var(--ease-drawer)}
+.grip{width:38px;height:4px;border-radius:4px;background:var(--rule);margin:-8px auto 14px}
+.sh-top{display:flex;align-items:flex-end;gap:16px}
+.sh-who{font:italic 400 15px/1.3 'Fraunces',Georgia,serif;color:var(--olive)}
+.sh-mesa{font:italic 400 44px/1 'Fraunces',Georgia,serif;color:var(--green);margin-top:4px}
+.sh-silla{margin-left:auto;text-align:center;border-left:1px solid var(--rule);padding-left:18px}
+.sh-silla b{display:block;font:500 34px/1 'Fraunces',Georgia,serif;color:var(--ink)}
+.sh-silla span{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--olive)}
+.sh-label{margin-top:16px;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--olive)}
+#mates{list-style:none;margin-top:8px;overflow-y:auto;columns:2;column-gap:18px}
+#mates li{break-inside:avoid;display:flex;gap:9px;align-items:baseline;padding:5px 0;font-size:15px;line-height:1.3}
+#mates li i{font-style:normal;flex:none;width:20px;height:20px;border-radius:50%;border:1px solid var(--rule);font-size:11px;display:inline-flex;align-items:center;justify-content:center;color:var(--olive);transform:translateY(3px)}
+#mates li.fam{color:var(--green)}
+#mates li.fam i{border-color:var(--green);color:var(--green)}
+.sh-actions{display:flex;gap:10px;margin-top:16px}
+.sh-actions .cta{flex:1;min-height:48px;padding:0 16px}
+@media (max-width:360px){#mates{columns:1}}
+
+.demo{position:fixed;left:50%;transform:translateX(-50%);bottom:max(8px,env(safe-area-inset-bottom));font-size:11.5px;color:var(--olive);white-space:nowrap;transition:opacity .3s ease}
+body[data-view=table] .demo{opacity:0}
+
+/* Movimiento reducido: sin vuelo de cámara, solo fundidos */
+@media (prefers-reduced-motion:reduce){
+  #intro .cta,#intro img,#intro p,#search.in-anim .s-head,#search.in-anim .field{animation:fadeonly .4s ease both}
+  #sheet,body[data-view=table] #sheet.open{transition:opacity .35s ease;transform:none;opacity:0}
+  body[data-view=table] #sheet.open{opacity:1}
+  #labels.show span.me::after{animation:none}
+  #flat{transition:none}
+}
+@keyframes fadeonly{from{opacity:0}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body data-view="intro">
+
+<div id="stage"><div id="flat"></div></div>
+<div id="labels"></div>
+<div id="veil"></div>
+
+<section id="intro" class="panel" aria-label="Portada">
+  <img src="logo.png" alt="Gian & Alissen · 12.2.2027" width="900" height="820">
+  <p>Bienvenidos a la boda de Gian y Alissen</p>
+  <button class="cta" id="go">Buscar mi mesa</button>
+</section>
+<p id="load">Preparando el salón…</p>
+
+<section id="search" class="panel" aria-label="Buscar mi mesa">
+  <div class="s-head">
+    <img src="logo.png" alt="" width="900" height="820">
+    <h1>Buscar mi mesa</h1>
+    <button class="back" id="toIntro">Inicio</button>
+  </div>
+  <div class="field" id="field">
+    <input id="q" type="search" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Escribe tu nombre o apellido" aria-label="Escribe tu nombre o apellido">
+    <button class="clear" id="clear" aria-label="Borrar">×</button>
+  </div>
+  <p class="hint" id="hint">Puedes escribir solo una parte: «jose», «lam», «jose lam».</p>
+  <ul id="results" aria-live="polite"></ul>
+</section>
+
+<section id="sheet" aria-label="Tu mesa" aria-hidden="true">
+  <div class="grip"></div>
+  <div class="sh-top">
+    <div>
+      <p class="sh-who" id="shWho"></p>
+      <p class="sh-mesa" id="shMesa"></p>
+    </div>
+    <div class="sh-silla"><b id="shSilla"></b><span>Tu silla</span></div>
+  </div>
+  <p class="sh-label">Compartes mesa con</p>
+  <ul id="mates"></ul>
+  <div class="sh-actions">
+    <button class="cta" id="again">Buscar a otra persona</button>
+  </div>
+</section>
+
+<p class="demo" id="demo">Vista de prueba · distribución de ejemplo</p>
+
+<script type="module">
+// Acomodo de mesas: cada mesa con 8 lugares { name, group } o null.
+// Pendiente: se llenará desde la base de datos; los nombres no se guardan en este repositorio público.
+const SEATING = [];
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+// Dónde están los modelos 3D (en el sitio de la boda: la carpeta assets/)
+const MODELS = { salon: 'assets/salon.glb', mesa_redonda: 'assets/mesa_redonda.glb', silla: 'assets/silla.glb' };
+const $ = id => document.getElementById(id);
+const body = document.body;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ── Distribución de prueba: 15 mesas redondas, 3 columnas × 5 filas, pista al frente ── */
+const COLS = [-3.3, 0, 3.3];
+const ROWS = [-20.4, -16.6, -12.8, -9.0, -5.2];   // de la pista hacia la entrada
+const TABLES = [];
+{
+  let n = 2;
+  ROWS.forEach((z, r) => COLS.forEach((x, c) => {
+    const num = r === 0 && c === 1 ? 1 : n++;
+    TABLES.push({ n: num, x, z });
+  }));
+  TABLES.sort((a, b) => a.n - b.n);
+}
+const PISTA = { x0: -4.0, x1: 4.0, z0: -26.2, z1: -21.9 };
+
+/* ── Personas y búsqueda ── */
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const LOWER = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'van', 'von']);
+const pretty = s => s.trim().split(/\s+/).map((w, i) => {
+  const l = w.toLowerCase();
+  return i && LOWER.has(l) ? l : l.charAt(0).toUpperCase() + l.slice(1);
+}).join(' ');
+const PEOPLE = [];
+SEATING.forEach(t => t.seats.forEach((p, i) => {
+  if (!p) return;
+  const name = pretty(p.name);
+  PEOPLE.push({ name, key: norm(name), toks: norm(name).split(' '), mesa: t.n, silla: i + 1, group: p.group });
+}));
+function search(q) {
+  const qt = norm(q).split(' ').filter(Boolean);
+  if (!qt.length) return [];
+  const out = [];
+  PEOPLE.forEach(p => {
+    let score = 0;
+    for (const w of qt) {
+      const exact = p.toks.includes(w);
+      const pre = !exact && p.toks.some(t => t.startsWith(w));
+      const mid = !exact && !pre && w.length >= 3 && p.key.includes(w);
+      if (!exact && !pre && !mid) return;
+      score += exact ? 3 : pre ? 2 : 1;
+    }
+    out.push([score, p]);
+  });
+  return out.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).slice(0, 12).map(x => x[1]);
+}
+const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function highlight(name, q) {
+  const qt = norm(q).split(' ').filter(Boolean);
+  return name.split(' ').map(w => {
+    const nw = norm(w), hit = qt.find(t => nw.startsWith(t));
+    return hit ? `<mark>${esc(w.slice(0, hit.length))}</mark>${esc(w.slice(hit.length))}` : esc(w);
+  }).join(' ');
+}
+const TITLES = new Set(['tia', 'tio', 'lic', 'dr', 'dra', 'ing', 'don', 'dona']);
+const short = o => { const w = o.name.split(' '); return TITLES.has(norm(w[0])) && w[1] ? w[0] + ' ' + w[1] : w[0]; };
+function companions(p) {
+  const fam = PEOPLE.filter(o => o.group === p.group && o !== p).map(short);
+  return fam.length ? 'Con ' + fam.join(', ') : 'Invitado';
+}
+const q = $('q'), results = $('results'), field = $('field'), hint = $('hint');
+function render() {
+  const v = q.value;
+  field.classList.toggle('has', !!v);
+  hint.style.display = v ? 'none' : '';
+  if (!v.trim()) { results.innerHTML = ''; return; }
+  const r = search(v);
+  results.innerHTML = r.length
+    ? r.map(p => `<li><button data-k="${PEOPLE.indexOf(p)}"><span><span class="r-name">${highlight(p.name, v)}</span><span class="r-sub">${esc(companions(p))}</span></span><span class="r-mesa">Mesa ${p.mesa}</span></button></li>`).join('')
+    : `<li class="empty">No encontramos ese nombre. Prueba solo con tu apellido o pide ayuda a nuestro equipo en la entrada.</li>`;
+}
+
+/* ── Escena 3D ── */
+const stage = $('stage'), labels = $('labels');
+let three = null;          // se llena cuando el salón termina de cargar
+let LAYOUT = null;         // disposicion.json
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;   // curva de movimiento en pantalla
+
+async function init3D() {
+  const test = document.createElement('canvas');
+  if (!(test.getContext('webgl2') || test.getContext('webgl'))) throw new Error('sin WebGL');
+  LAYOUT = await (await fetch('assets/disposicion.json')).json();
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setClearColor(0x161311);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
+
+  // Carga con progreso real (bytes recibidos)
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const files = ['salon', 'mesa_redonda', 'silla'];
+  const got = {}, tot = {};
+  const loadEl = $('load');
+  const progress = () => {
+    const a = Object.values(got).reduce((s, v) => s + v, 0), b = Object.values(tot).reduce((s, v) => s + v, 0);
+    if (b) loadEl.textContent = `Preparando el salón… ${Math.min(99, Math.round(a / b * 100))}%`;
+  };
+  const [salon, mesa, silla] = await Promise.all(files.map(f => new Promise((res, rej) =>
+    loader.load(MODELS[f], g => res(g.scene), e => { got[f] = e.loaded; if (e.total) tot[f] = e.total; progress(); }, rej))));
+
+  scene.add(salon);
+  const fadeable = ['techo', 'coro', 'muros_altos'].map(n => scene.getObjectByName(n)).filter(Boolean);
+  const fadeMats = [];
+  // Materiales propios para lo que se desvanece: el piso comparte texturas y no debe volverse transparente
+  fadeable.forEach(o => o.traverse(m => {
+    if (!m.isMesh) return;
+    m.material = Array.isArray(m.material) ? m.material.map(x => x.clone()) : m.material.clone();
+    (Array.isArray(m.material) ? m.material : [m.material]).forEach(mt => fadeMats.push(mt));
+  }));
+  const setUpper = a => {
+    fadeMats.forEach(mt => { mt.transparent = a < 1; mt.opacity = a; mt.depthWrite = a > .5; });
+    fadeable.forEach(o => { o.visible = a > 0.01; });
+  };
+
+  // Mesas y sillas como instancias: 15 mesas y 120 sillas con pocas llamadas de dibujo
+  const instanced = (root, matrices) => {
+    root.updateMatrixWorld(true);
+    const list = [];
+    root.traverse(m => {
+      if (!m.isMesh) return;
+      const im = new THREE.InstancedMesh(m.geometry, m.material, matrices.length);
+      const tmp = new THREE.Matrix4();
+      matrices.forEach((M, i) => { im.setMatrixAt(i, tmp.multiplyMatrices(M, m.matrixWorld)); im.setColorAt(i, new THREE.Color(1, 1, 1)); });
+      im.frustumCulled = false;
+      scene.add(im); list.push(im);
+    });
+    return list;
+  };
+  const tableM = TABLES.map(t => new THREE.Matrix4().makeTranslation(t.x, 0, t.z));
+  const seatDefs = LAYOUT.mesa_redonda.sillas;
+  const chairM = [];
+  TABLES.forEach((t, ti) => seatDefs.forEach(s => {
+    chairM.push(new THREE.Matrix4().makeTranslation(t.x + s.position[0], s.position[1], t.z + s.position[2])
+      .multiply(new THREE.Matrix4().makeRotationY(s.rotationY)));
+  }));
+  const tableMeshes = instanced(mesa, tableM);
+  const chairMeshes = instanced(silla, chairM);
+
+  // Pista de baile: marco dorado y la palabra en el piso
+  {
+    const w = PISTA.x1 - PISTA.x0, d = PISTA.z1 - PISTA.z0;
+    const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * Math.abs(d) / w);
+    const g = c.getContext('2d');
+    g.strokeStyle = 'rgba(200,169,110,.85)'; g.lineWidth = 6; g.strokeRect(14, 14, c.width - 28, c.height - 28);
+    g.strokeStyle = 'rgba(200,169,110,.45)'; g.lineWidth = 2; g.strokeRect(34, 34, c.width - 68, c.height - 68);
+    g.fillStyle = 'rgba(242,230,214,.55)'; g.font = '600 64px Archivo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.letterSpacing = '24px'; g.fillText('PISTA', c.width / 2 + 12, c.height / 2);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, Math.abs(d)), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set((PISTA.x0 + PISTA.x1) / 2, 0.012, (PISTA.z0 + PISTA.z1) / 2);
+    scene.add(m);
+  }
+
+  // Anillo dorado bajo la mesa elegida
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xc8a96e, transparent: true, opacity: 0, depthWrite: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.62, 1.72, 96), ringMat);
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.015; scene.add(ring);
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xc8a96e, transparent: true, opacity: 0, depthWrite: false });
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.46, 48), glowMat);
+  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.014;
+
+  stage.prepend(renderer.domElement);
+
+  three = { renderer, scene, camera, setUpper, tableMeshes, chairMeshes, ringMat, ring, glowMat, glow, dim: 0, focusT: -1 };
+  resize();
+  setCam(entranceCam(), 1);
+  draw();
+}
+
+/* Cámaras: la de la entrada (desde el coro) y la aérea sobre la mesa */
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+function sheetPx() { return body.dataset.view === 'table' ? Math.min(innerHeight * 0.52, 440) : 0; }
+function entranceCam() {
+  const c = LAYOUT.camara_entrada;
+  // Conserva el ancho de la toma de 9:16 en cualquier pantalla
+  const hTan = Math.tan(c.fov_vertical_grados * Math.PI / 360) * 9 / 16;
+  const aspect = innerWidth / innerHeight;
+  const fov = Math.min(2 * Math.atan(hTan / aspect) * 180 / Math.PI, 110);
+  return { pos: V3(...c.position), tgt: V3(...c.target), fov, off: 0, upper: 1 };
+}
+function tableCam(t, off) {
+  const tgt = V3(t.x, 0.6, t.z);
+  const pos = V3(t.x, 10.5, t.z + 3.0);
+  const d = pos.distanceTo(tgt);
+  const vw = innerWidth, vhFull = innerHeight + off;
+  const halfW = Math.min(Math.max(3.1, 3.1 * (vw / innerHeight) / 0.55), 6);   // ~6 m de ancho en celular: la mesa y sus vecinas
+  const fov = 2 * Math.atan(halfW / d / (vw / vhFull)) * 180 / Math.PI;
+  return { pos, tgt, fov, off, upper: 0 };
+}
+let camState = null;
+function setCam(c, upper) {
+  const { camera, setUpper } = three;
+  camState = c;
+  camera.position.copy(c.pos); camera.lookAt(c.tgt); camera.fov = c.fov;
+  const vw = innerWidth, vh = innerHeight;
+  // Con la tarjeta abierta, el centro de la toma sube: se dibuja la parte de arriba de una toma más alta
+  if (c.off > 0.5) { camera.aspect = vw / (vh + c.off); camera.setViewOffset(vw, vh + c.off, 0, c.off, vw, vh); }
+  else { camera.aspect = vw / vh; camera.clearViewOffset(); }
+  camera.updateProjectionMatrix();
+  setUpper(upper);
+}
+let flight = null;
+function fly(to, ms, onDone) {
+  if (!three) return;
+  const from = { pos: three.camera.position.clone(), tgt: camState.tgt.clone(), fov: camState.fov, off: camState.off, upper: camState.upper ?? 1 };
+  const start = performance.now();
+  const lift = from.upper > to.upper ? 2.2 : 0;   // al subir hacia la vista aérea, un pequeño arco
+  flight = { tick(now) {
+    const k = reduced ? 1 : Math.min(1, (now - start) / ms), e = easeInOut(k);
+    const pos = from.pos.clone().lerp(to.pos, e); pos.y += lift * Math.sin(Math.PI * e);
+    const c = { pos, tgt: from.tgt.clone().lerp(to.tgt, e), fov: from.fov + (to.fov - from.fov) * e, off: from.off + (to.off - from.off) * e };
+    // techo, coro y muros altos se desvanecen en la primera mitad al subir, y vuelven al final al regresar
+    const u = to.upper < from.upper ? 1 - Math.min(1, Math.max(0, (e - 0.05) / 0.4)) : Math.min(1, Math.max(0, (e - 0.55) / 0.4));
+    c.upper = from.upper === to.upper ? to.upper : u;
+    setCam(c, c.upper);
+    if (k >= 1) { flight = null; onDone && onDone(); }
+  } };
+  draw();
+}
+
+/* Atenuar las demás mesas y encender la elegida */
+let fx = null;
+function focusTable(n, on) {
+  const { tableMeshes, chairMeshes } = three;
+  const from = three.dim, to = on ? 1 : 0, start = performance.now();
+  if (on) {
+    const t = TABLES.find(x => x.n === n);
+    three.ring.position.x = t.x; three.ring.position.z = t.z;
+    three.focusT = TABLES.indexOf(t);
+  }
+  fx = { tick(now) {
+    const k = reduced ? 1 : Math.min(1, (now - start) / 500), e = 1 - Math.pow(1 - k, 3);
+    const d = from + (to - from) * e;
+    three.dim = d;
+    const dimC = new THREE.Color().setScalar(1 - 0.55 * d), full = new THREE.Color(1, 1, 1);
+    tableMeshes.forEach(im => { for (let i = 0; i < TABLES.length; i++) im.setColorAt(i, i === three.focusT ? full : dimC); im.instanceColor.needsUpdate = true; });
+    chairMeshes.forEach(im => { for (let i = 0; i < TABLES.length * 8; i++) im.setColorAt(i, Math.floor(i / 8) === three.focusT ? full : dimC); im.instanceColor.needsUpdate = true; });
+    three.ringMat.opacity = 0.9 * d; three.ring.scale.setScalar(0.94 + 0.06 * d);
+    three.glowMat.opacity = 0.55 * d;
+    if (k >= 1) { fx = null; if (!on) three.focusT = -1; }
+  } };
+  draw();
+}
+
+/* Números de silla proyectados sobre la escena */
+let seatLabels = null;
+function placeLabels() {
+  if (!seatLabels || !three) return;
+  const { camera } = three, t = seatLabels.t, v = new THREE.Vector3();
+  const spans = labels.children;
+  LAYOUT.mesa_redonda.sillas.forEach((s, i) => {
+    v.set(t.x + s.position[0], 0.95, t.z + s.position[2]).project(camera);
+    spans[i].style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight).toFixed(1)}px)`;
+  });
+}
+
+let raf = 0;
+function draw() {
+  if (raf || !three) return;
+  raf = requestAnimationFrame(now => {
+    raf = 0;
+    flight && flight.tick(now);
+    fx && fx.tick(now);
+    three.renderer.render(three.scene, three.camera);
+    placeLabels();
+    if (flight || fx) draw();
+  });
+}
+function resize() {
+  if (!three) { layoutFlat(); return; }
+  three.renderer.setSize(innerWidth, innerHeight, false);
+  if (camState) {
+    const cur = body.dataset.view === 'table' && current ? tableCam(TABLES.find(x => x.n === current.mesa), sheetPx()) : entranceCam();
+    if (!flight) setCam(cur, cur.upper);
+  }
+  draw();
+}
+addEventListener('resize', resize);
+
+/* ── Respaldo 2D: planta cenital (si no hay 3D o aún no carga) ── */
+const flat = $('flat');
+const PPM = 1920 / 38;
+const toPx = (x, z) => [540 + x * PPM, 960 + (z + 16.8) * PPM];
+flat.innerHTML = TABLES.map(t => { const [l, tp] = toPx(t.x, t.z); return `<div class="ft" id="ft${t.n}" style="left:${l}px;top:${tp}px"><b>${t.n}</b></div>`; }).join('');
+function layoutFlat(t) {
+  const vw = innerWidth, vh = innerHeight;
+  if (!t) { const s = Math.max(vw / 1080, vh / 1920); flat.style.transform = `translate(${(vw - 1080 * s) / 2}px,${(vh - 1920 * s) / 2}px) scale(${s})`; return; }
+  const s = Math.min(vw / (7.5 * PPM), 1.4), [px, py] = toPx(t.x, t.z);
+  const cy = (vh - sheetPx()) / 2;
+  flat.style.transform = `translate(${vw / 2 - px * s}px,${cy - py * s}px) scale(${s})`;
+}
+
+/* ── Vistas ── */
+const sheet = $('sheet');
+let timers = [], current = null;
+const later = (fn, ms) => timers.push(setTimeout(fn, reduced ? 0 : ms));
+const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+const setView = v => { body.dataset.view = v; };
+
+function toSearch(fromTable) {
+  clearTimers();
+  if (three) body.classList.remove('no3d');
+  sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true');
+  labels.classList.remove('show');
+  if (three) { focusTable(0, false); fly(entranceCam(), 1200, () => { seatLabels = null; labels.innerHTML = ''; }); }
+  flat.classList.remove('focus'); document.querySelectorAll('.ft.on').forEach(e => e.classList.remove('on'));
+  layoutFlat();
+  const s = $('search');
+  s.classList.remove('in-anim'); void s.offsetWidth; s.classList.add('in-anim');
+  const go = () => { setView('search'); if (!fromTable || !matchMedia('(pointer: coarse)').matches) q.focus({ preventScroll: true }); };
+  fromTable ? later(go, 420) : go();
+}
+
+function showPerson(p) {
+  clearTimers();
+  current = p;
+  const t = TABLES.find(x => x.n === p.mesa);
+  q.blur();
+  fillSheet(p);
+  setView('table');
+  if (three) {
+    labels.innerHTML = LAYOUT.mesa_redonda.sillas.map(s => `<span class="${s.id === p.silla ? 'me' : ''}">${s.id}</span>`).join('');
+    seatLabels = { t };
+    const s = LAYOUT.mesa_redonda.sillas[p.silla - 1];
+    three.glow.position.x = t.x + s.position[0]; three.glow.position.z = t.z + s.position[2];
+    // Lead: la cámara vuela del coro a la vista aérea sobre la mesa
+    fly(tableCam(t, sheetPx()), 2200);
+    // Support: la mesa se enciende y las demás se apagan cuando la cámara llega
+    later(() => focusTable(p.mesa, true), 1500);
+    later(() => labels.classList.add('show'), 1850);
+    later(() => { sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }, 1750);
+  } else {
+    body.classList.add('no3d');
+    layoutFlat(t);
+    later(() => { flat.classList.add('focus'); $('ft' + t.n).classList.add('on'); }, 800);
+    later(() => { sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }, 900);
+  }
+}
+
+function fillSheet(p) {
+  $('shWho').textContent = p.name;
+  $('shMesa').textContent = p.mesa === 1 ? 'Mesa 1 · de los novios' : 'Mesa ' + p.mesa;
+  $('shSilla').textContent = p.silla;
+  const mates = PEOPLE.filter(o => o.mesa === p.mesa && o !== p).sort((a, b) => a.silla - b.silla);
+  $('mates').innerHTML = mates.map(o => `<li class="${o.group === p.group ? 'fam' : ''}"><i>${o.silla}</i><span>${esc(o.name)}</span></li>`).join('');
+}
+
+$('go').addEventListener('click', () => toSearch(false));
+$('toIntro').addEventListener('click', () => setView('intro'));
+$('again').addEventListener('click', () => { q.value = ''; render(); toSearch(true); });
+$('clear').addEventListener('click', () => { q.value = ''; render(); q.focus(); });
+q.addEventListener('input', render);
+q.addEventListener('keydown', e => { if (e.key === 'Enter') { const b = results.querySelector('button'); b && b.click(); } });
+results.addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]');
+  if (b) showPerson(PEOPLE[+b.dataset.k]);
+});
+
+layoutFlat();
+init3D().then(() => {
+  $('load').classList.add('done');
+}).catch(err => {
+  console.warn('Vista 3D no disponible, se usa la planta:', err && err.message);
+  three = null;
+  body.classList.add('no3d');
+  $('load').classList.add('done');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+{
+  "unidades": "m",
+  "eje_vertical": "+Y",
+  "origen_salon": [
+    0,
+    0,
+    0
+  ],
+  "centro_porton": [
+    0,
+    0,
+    0
+  ],
+  "direccion_altar": [
+    0,
+    0,
+    -1
+  ],
+  "frente_silla": [
+    0,
+    0,
+    1
+  ],
+  "ancho_estimado": 10.8,
+  "largo_estimado": 33.6,
+  "inicio_escalon_tarima": -26.488,
+  "mesa_redonda": {
+    "dimensiones_m": [
+      1.5,
+      1.5,
+      0.76
+    ],
+    "sillas": [
+      {
+        "id": 1,
+        "position": [
+          0.0,
+          0,
+          -1.021
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": 2,
+        "position": [
+          0.721956,
+          0,
+          -0.721956
+        ],
+        "rotationY": -0.78539816
+      },
+      {
+        "id": 3,
+        "position": [
+          1.021,
+          0,
+          -0.0
+        ],
+        "rotationY": -1.57079633
+      },
+      {
+        "id": 4,
+        "position": [
+          0.721956,
+          0,
+          0.721956
+        ],
+        "rotationY": -2.35619449
+      },
+      {
+        "id": 5,
+        "position": [
+          0.0,
+          0,
+          1.021
+        ],
+        "rotationY": -3.14159265
+      },
+      {
+        "id": 6,
+        "position": [
+          -0.721956,
+          0,
+          0.721956
+        ],
+        "rotationY": -3.92699082
+      },
+      {
+        "id": 7,
+        "position": [
+          -1.021,
+          0,
+          0.0
+        ],
+        "rotationY": -4.71238898
+      },
+      {
+        "id": 8,
+        "position": [
+          -0.721956,
+          0,
+          -0.721956
+        ],
+        "rotationY": -5.49778714
+      }
+    ]
+  },
+  "mesa_rect": {
+    "dimensiones_m": [
+      2.4,
+      0.9,
+      0.76
+    ],
+    "sillas": [
+      {
+        "id": 1,
+        "position": [
+          -0.681,
+          0,
+          -0.718
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": 2,
+        "position": [
+          0.0,
+          0,
+          -0.718
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": 3,
+        "position": [
+          0.681,
+          0,
+          -0.718
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": 4,
+        "position": [
+          1.477,
+          0,
+          0.0
+        ],
+        "rotationY": -1.57079633
+      },
+      {
+        "id": 5,
+        "position": [
+          0.681,
+          0,
+          0.718
+        ],
+        "rotationY": -3.14159265
+      },
+      {
+        "id": 6,
+        "position": [
+          0.0,
+          0,
+          0.718
+        ],
+        "rotationY": -3.14159265
+      },
+      {
+        "id": 7,
+        "position": [
+          -0.681,
+          0,
+          0.718
+        ],
+        "rotationY": -3.14159265
+      },
+      {
+        "id": 8,
+        "position": [
+          -1.477,
+          0,
+          0.0
+        ],
+        "rotationY": -4.71238898
+      }
+    ]
+  },
+  "geometria_estimada_m": {
+    "eje_largo": "-Z",
+    "puerta_lateral": [
+      -6.16,
+      0,
+      -16.2
+    ],
+    "centros_nichos_derecha_z": [
+      -9,
+      -16.2,
+      -23.4
+    ],
+    "centros_nichos_izquierda_z": [
+      -9,
+      -23.4
+    ],
+    "coro_piso_y": 6.023,
+    "coro_borde_z": -5.43,
+    "tarima_y": 0.482,
+    "altura_corte_y": 2.66
+  },
+  "camara_entrada": {
+    "tipo": "PerspectiveCamera",
+    "position": [
+      0,
+      7.56,
+      -5.54
+    ],
+    "target": [
+      0,
+      4.41,
+      -24.1
+    ],
+    "up": [
+      0,
+      1,
+      0
+    ],
+    "fov_vertical_grados": 93.0,
+    "aspecto": [
+      9,
+      16
+    ]
+  },
+  "camara_cenital": {
+    "tipo": "OrthographicCamera",
+    "position": [
+      0,
+      28.65,
+      -16.8
+    ],
+    "target": [
+      0,
+      0,
+      -16.8
+    ],
+    "up": [
+      0,
+      0,
+      -1
+    ],
+    "left": -10.6875,
+    "right": 10.6875,
+    "top": 19,
+    "bottom": -19,
+    "near": 0.05,
+    "far": 100,
+    "ocultar": [
+      "techo",
+      "coro",
+      "muros_altos"
+    ],
+    "fondo": "#161311",
+    "pixeles": [
+      1080,
+      1920
+    ],
+    "pixeles_por_metro": 50.526315789473685
+  }
+}
