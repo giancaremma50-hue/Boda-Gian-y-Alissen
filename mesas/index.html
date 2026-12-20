@@ -336,7 +336,7 @@ async function init3D() {
 
   // Anillo dorado bajo la mesa elegida
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xc8a96e, transparent: true, opacity: 0, depthWrite: false });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.62, 1.72, 96), ringMat);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.78, 96), ringMat);
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.015; scene.add(ring);
   const glowMat = new THREE.MeshBasicMaterial({ color: 0xc8a96e, transparent: true, opacity: 0, depthWrite: false });
   const glow = new THREE.Mesh(new THREE.CircleGeometry(0.46, 48), glowMat);
@@ -363,12 +363,20 @@ function entranceCam() {
 }
 function tableCam(t, off) {
   const tgt = V3(t.x, 0.6, t.z);
-  const pos = V3(t.x, 10.5, t.z + 3.0);
+  const pos = V3(t.x, 13.5, t.z + 3.6);
   const d = pos.distanceTo(tgt);
   const vw = innerWidth, vhFull = innerHeight + off;
-  const halfW = Math.min(Math.max(3.1, 3.1 * (vw / innerHeight) / 0.55), 6);   // ~6 m de ancho en celular: la mesa y sus vecinas
+  const halfW = Math.min(Math.max(4.3, 4.3 * (vw / innerHeight) / 0.55), 8);   // ~8.5 m de ancho en celular: la mesa y las de alrededor
   const fov = 2 * Math.atan(halfW / d / (vw / vhFull)) * 180 / Math.PI;
   return { pos, tgt, fov, off, upper: 0 };
+}
+// Vista aérea del salón completo, casi cenital, con todo el largo en pantalla
+function hallCam() {
+  const tgt = V3(0, 0, -16.2), aspect = innerWidth / innerHeight;
+  const halfH = 18.2, halfW = 6.4;                        // 36 m de largo y 12.8 m de ancho a la vista
+  const d = 44, pos = V3(0, d, -16.2 + 5.5);
+  const fov = 2 * Math.atan(Math.max(halfH, halfW / aspect) / d) * 180 / Math.PI;
+  return { pos, tgt, fov, off: 0, upper: 0 };
 }
 let camState = null;
 function setCam(c, upper) {
@@ -485,7 +493,7 @@ function toSearch(fromTable) {
   if (three) body.classList.remove('no3d');
   sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true');
   labels.classList.remove('show');
-  if (three) { focusTable(0, false); fly(entranceCam(), 1200, () => { seatLabels = null; labels.innerHTML = ''; }); }
+  if (three) { focusTable(0, false); fly(entranceCam(), 1600, () => { seatLabels = null; labels.innerHTML = ''; }); }
   flat.classList.remove('focus'); document.querySelectorAll('.ft.on').forEach(e => e.classList.remove('on'));
   layoutFlat();
   const s = $('search');
@@ -506,12 +514,17 @@ function showPerson(p) {
     seatLabels = { t };
     const s = LAYOUT.mesa_redonda.sillas[p.silla - 1];
     three.glow.position.x = t.x + s.position[0]; three.glow.position.z = t.z + s.position[2];
-    // Lead: la cámara vuela del coro a la vista aérea sobre la mesa
-    fly(tableCam(t, sheetPx()), 2200);
-    // Support: la mesa se enciende y las demás se apagan cuando la cámara llega
-    later(() => focusTable(p.mesa, true), 1500);
-    later(() => labels.classList.add('show'), 1850);
-    later(() => { sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }, 1750);
+    // 1. Lead: la cámara sube despacio del coro hasta ver el salón completo
+    fly(hallCam(), 2600, () => {
+      // 2. Ahí se marca la mesa y las demás se apagan: se ve dónde queda dentro del salón
+      focusTable(p.mesa, true);
+      // 3. Tras una pausa, zoom suave hasta la mesa; números y tarjeta llegan con el final
+      later(() => {
+        fly(tableCam(t, sheetPx()), 2000);
+        later(() => { sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }, 1450);
+        later(() => labels.classList.add('show'), 1700);
+      }, 850);
+    });
   } else {
     body.classList.add('no3d');
     layoutFlat(t);
